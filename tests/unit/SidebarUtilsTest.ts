@@ -3365,6 +3365,26 @@ describe('SidebarUtils', () => {
                 expect(result.nonArchivedReports.at(0)?.displayName).toBe('Alpha');
                 expect(result.nonArchivedReports.at(1)?.displayName).toBe('Beta');
             });
+
+            it('should sort display names with numerics in natural order', () => {
+                const categories = {
+                    pinnedAndGBRReports: [
+                        {reportID: '1', displayName: 'Report 2', lastVisibleActionCreated: '2024-01-01 10:00:00'},
+                        {reportID: '2', displayName: 'Report 10', lastVisibleActionCreated: '2024-01-02 10:00:00'},
+                        {reportID: '3', displayName: 'Report 1', lastVisibleActionCreated: '2024-01-03 10:00:00'},
+                    ],
+                    errorReports: [],
+                    draftReports: [],
+                    nonArchivedReports: [],
+                    archivedReports: [],
+                };
+
+                const result = _sortCategorizedReports(categories, false, mockLocaleCompare);
+
+                expect(result.pinnedAndGBRReports.at(0)?.displayName).toBe('Report 1');
+                expect(result.pinnedAndGBRReports.at(1)?.displayName).toBe('Report 2');
+                expect(result.pinnedAndGBRReports.at(2)?.displayName).toBe('Report 10');
+            });
         });
 
         describe('combineReportCategories', () => {

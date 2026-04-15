@@ -497,6 +497,20 @@ function categorizeReportsForLHN(
     };
 }
 
+const NUMERIC_PAD_WIDTH = 15;
+
+function createSortKeyMap(displayNames: string[]): Map<string, string> {
+    const map = new Map<string, string>();
+    for (const name of displayNames) {
+        const key = name
+            .normalize('NFKD')
+            .toLowerCase()
+            .replace(/\d+/g, (digits) => digits.padStart(NUMERIC_PAD_WIDTH, '0'));
+        map.set(name, key);
+    }
+    return map;
+}
+
 /**
  * Sorts categorized reports and returns new sorted arrays (pure function).
  * This function does not mutate the input and returns new arrays for better testability.
@@ -520,8 +534,30 @@ function sortCategorizedReports(
 } {
     const {pinnedAndGBRReports, errorReports, draftReports, nonArchivedReports, archivedReports} = categories;
 
-    // Create comparison functions once to avoid recreating them in sort
-    const compareDisplayNames = (a: MiniReport, b: MiniReport) => (a?.displayName && b?.displayName ? localeCompare(a.displayName, b.displayName) : 0);
+    const allDisplayNames: string[] = [];
+    for (const group of [pinnedAndGBRReports, errorReports, draftReports, nonArchivedReports, archivedReports]) {
+        for (const report of group) {
+            if (report?.displayName) {
+                allDisplayNames.push(report.displayName);
+            }
+        }
+    }
+    const sortKeyMap = createSortKeyMap(allDisplayNames);
+
+    const compareDisplayNames = (a: MiniReport, b: MiniReport): number => {
+        if (!a?.displayName || !b?.displayName) {
+            return 0;
+        }
+        const keyA = sortKeyMap.get(a.displayName) ?? '';
+        const keyB = sortKeyMap.get(b.displayName) ?? '';
+        if (keyA < keyB) {
+            return -1;
+        }
+        if (keyA > keyB) {
+            return 1;
+        }
+        return localeCompare(a.displayName, b.displayName);
+    };
 
     const compareDatesDesc = (a: MiniReport, b: MiniReport) =>
         a?.lastVisibleActionCreated && b?.lastVisibleActionCreated ? compareStringDates(b.lastVisibleActionCreated, a.lastVisibleActionCreated) : 0;
@@ -533,7 +569,6 @@ function sortCategorizedReports(
 
     const sortIfNeeded = <T>(arr: T[], compareFn: (a: T, b: T) => number): T[] => (arr.length < 2 ? arr : arr.sort(compareFn));
 
-    // Sort each group of reports accordingly
     const sortedPinnedAndGBRReports = sortIfNeeded(pinnedAndGBRReports, compareDisplayNames);
     const sortedErrorReports = sortIfNeeded(errorReports, compareDisplayNames);
     const sortedDraftReports = sortIfNeeded(draftReports, compareDisplayNames);
